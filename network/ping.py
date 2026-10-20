@@ -1,20 +1,44 @@
+import os
 import subprocess
 import sys
 
+from network.validate import is_valid_host
+
+COUNT = 4
+TIMEOUT = 30
+
+
+def count_flag():
+    return "-n" if os.name == "nt" else "-c"
+
 
 def ping(host):
-    result = subprocess.run(
-        ["ping", "-c", "4", host],
-        capture_output=True,
-        text=True
-    )
+    if not is_valid_host(host):
+        print(f"Invalid host: {host}")
+        return False
 
-    print(result.stdout)
+    try:
+        result = subprocess.run(
+            ["ping", count_flag(), str(COUNT), host],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=TIMEOUT,
+        )
+    except FileNotFoundError:
+        print("ERROR: 'ping' command not found")
+        return False
+    except subprocess.TimeoutExpired:
+        print(f"STATUS: TIMEOUT ({TIMEOUT}s)")
+        return False
 
-    if result.returncode == 0:
-        print("STATUS: ONLINE")
-    else:
-        print("STATUS: OFFLINE")
+    output = (result.stdout or "") + (result.stderr or "")
+    if output.strip():
+        print(output.rstrip())
+
+    online = result.returncode == 0
+    print("STATUS: ONLINE" if online else "STATUS: OFFLINE")
+    return online
 
 
 if __name__ == "__main__":
@@ -22,4 +46,4 @@ if __name__ == "__main__":
         print("Usage: python ping.py <host>")
         sys.exit(1)
 
-    ping(sys.argv[1])
+    sys.exit(0 if ping(sys.argv[1]) else 1)
