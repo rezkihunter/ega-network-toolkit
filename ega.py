@@ -1,26 +1,44 @@
+import os
 import sys
 
+from network import __version__
 from network.address import local_addresses, public_ip
 from network.dns import resolve
 from network.http import check_url
+from network.ping import MAX_COUNT as PING_MAX_COUNT
 from network.ping import ping
 from network.tcp import check_port, parse_ports, scan_ports
 from network.validate import is_valid_host, is_valid_url, parse_port
 
+VERSION = __version__
+
 USAGE = """Usage:
-  python ega.py ping <host>
+  python ega.py ping <host> [count]
   python ega.py ip [--public]
   python ega.py dns <host>
   python ega.py port <host> <port>
   python ega.py scan <host> [1-1024 | 22,80,443]
-  python ega.py http <url>"""
+  python ega.py http <url>
+  python ega.py (--help | --version)"""
 
 
 def cmd_ping(args):
-    if len(args) != 1:
-        print("Usage: python ega.py ping <host>")
+    if len(args) not in (1, 2):
+        print("Usage: python ega.py ping <host> [count]")
         return 1
-    return 0 if ping(args[0]) else 1
+
+    count = 4
+    if len(args) == 2:
+        try:
+            count = int(args[1])
+        except ValueError:
+            print(f"Invalid count: {args[1]}")
+            return 1
+        if not 1 <= count <= PING_MAX_COUNT:
+            print(f"Invalid count: {args[1]}")
+            return 1
+
+    return 0 if ping(args[0], count) else 1
 
 
 def cmd_ip(args):
@@ -39,7 +57,7 @@ def cmd_ip(args):
     if show_public:
         try:
             print(f"Public address: {public_ip()}")
-        except OSError as error:
+        except (OSError, ValueError) as error:
             print(f"Public address: ERROR ({error})")
             return 1
     return 0
@@ -154,6 +172,10 @@ COMMANDS = {
 }
 
 
+HELP_COMMANDS = ("-h", "--help", "help")
+VERSION_COMMANDS = ("-V", "--version", "version")
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
 
@@ -162,6 +184,13 @@ def main(argv=None):
         return 1
 
     command, rest = args[0], args[1:]
+    if command in HELP_COMMANDS:
+        print(USAGE)
+        return 0
+    if command in VERSION_COMMANDS:
+        print(f"ega-network-toolkit {VERSION}")
+        return 0
+
     handler = COMMANDS.get(command)
     if handler is None:
         print(f"Unknown command: {command}")
@@ -172,4 +201,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        sys.exit(1)
