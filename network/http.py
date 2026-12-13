@@ -32,9 +32,14 @@ def check_url(url, timeout=TIMEOUT):
             }
     except HTTPError as error:
         headers = error.headers
+        try:
+            # On Python 3.9 geturl() raises KeyError when fp is None.
+            final_url = error.geturl()
+        except Exception:
+            final_url = url
         return {
             "status": error.code,
-            "final_url": error.geturl(),
+            "final_url": final_url,
             "elapsed": time.perf_counter() - start,
             "server": headers.get("Server") if headers else None,
             "content_type": headers.get("Content-Type") if headers else None,

@@ -112,6 +112,21 @@ class HttpUpgradeTest(unittest.TestCase):
         self.assertIsNone(result["status"])
         self.assertIn("nonnumeric port", result["error"])
 
+    def test_http_error_without_url_falls_back_to_request_url(self):
+        # Python 3.9 HTTPError.geturl() raises KeyError('file') when fp is None.
+        import email.message
+        from urllib.error import HTTPError
+
+        error = HTTPError(
+            "https://example.com", 404, "Not Found", email.message.Message(), None
+        )
+        error.geturl = mock.Mock(side_effect=KeyError("file"))
+        with mock.patch.object(http_module, "urlopen", side_effect=error):
+            result = check_url("https://example.com")
+        self.assertEqual(result["status"], 404)
+        self.assertEqual(result["final_url"], "https://example.com")
+        self.assertIsNone(result["error"])
+
     def test_malformed_response_reports_error_instead_of_raising(self):
         with mock.patch.object(
             http_module, "urlopen", side_effect=http.client.BadStatusLine("junk")
@@ -133,8 +148,10 @@ class AddressUpgradeTest(unittest.TestCase):
 
 class DnsUpgradeTest(unittest.TestCase):
     def test_non_ip_families_are_skipped(self):
+        # AF_UNIX does not exist on Windows; any non-INET family works.
+        non_ip_family = getattr(socket, "AF_UNIX", 9999)
         infos = [
-            addr_info(socket.AF_UNIX, "/tmp/socket"),
+            addr_info(non_ip_family, "/tmp/socket"),
             addr_info(socket.AF_INET, "93.184.216.34"),
         ]
         with mock.patch.object(dns_module.socket, "getaddrinfo", return_value=infos):
