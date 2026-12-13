@@ -4,6 +4,24 @@ Personal networking & automation toolkit
 
 Pure Python standard library, no dependencies. Requires Python 3.9+.
 
+## Install
+
+```bash
+# From GitHub (pinned to a release tag):
+pip install git+https://github.com/rezkihunter/ega-network-toolkit@v1.1.0
+
+# Or clone and run without installing:
+git clone https://github.com/rezkihunter/ega-network-toolkit.git
+```
+
+After installing, the `ega-network-toolkit` (alias `ega`) command is
+available on your PATH:
+
+```bash
+ega-network-toolkit --help
+ega-network-toolkit ping 8.8.8.8
+```
+
 ## Usage
 
 ```bash

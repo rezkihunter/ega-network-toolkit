@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ega-network-toolkit"
+dynamic = ["version"]
+description = "Personal networking & automation toolkit"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+authors = [
+    {name = "rezkihunter"},
+]
+keywords = ["networking", "ping", "dns", "port-scan", "cli", "http"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/rezkihunter/ega-network-toolkit"
+Repository = "https://github.com/rezkihunter/ega-network-toolkit"
+Issues = "https://github.com/rezkihunter/ega-network-toolkit/issues"
+
+[project.scripts]
+ega-network-toolkit = "ega:main"
+ega = "ega:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "network.__version__"}
+
+[tool.setuptools]
+py-modules = ["ega"]
+packages = ["network"]
