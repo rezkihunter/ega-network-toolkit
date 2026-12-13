@@ -41,6 +41,40 @@ python3 ega.py --version  # show version
 
 Exit code `0` = success/online/open (or `--help`/`--version`), `1` = failure/offline/closed or invalid input.
 
+## Interactive menu
+
+No arguments needed — in a terminal, `ega` (or `ega ui` anywhere) opens a
+guided numbered menu, so you do not have to memorise flags:
+
+```bash
+ega        # in a terminal: opens the interactive menu
+ega ui     # same menu, explicit (alias: ega menu)
+python3 ega.py ui
+```
+
+```text
+EGA Network Toolkit 1.1.0
+Pilih tool (nomor atau nama):
+
+ 1  Ping     Cek host online/offline  contoh: 8.8.8.8
+ 2  Info IP  Alamat lokal perangkat ini
+ 3  DNS      Resolusi nama menjadi alamat IP  contoh: example.com
+ ...
+ 0  Keluar
+```
+
+- Pick by number (`1`–`6`) or by name (`ping`, `dns`, ...); `0`/`keluar` exits.
+- Each tool asks for its input with an example and a default (ping count,
+  common ports for scan, `https://` is added to bare URLs), and re-asks with
+  a friendly hint when the answer is invalid. Type `batal` at any prompt to
+  return to the menu; Ctrl+C/Ctrl+D also exit cleanly.
+- The last host, URL, and port are remembered for the session — press Enter
+  to reuse them.
+- Colour is automatic on terminals and off when piped (`NO_COLOR=1` disables
+  it). With no arguments but no terminal attached (scripts/pipes), `ega`
+  still prints usage and exits `1`, exactly as before.
+- A mistyped command suggests the closest match (e.g. `pingg` -> `ping`).
+
 Standalone ping module (both forms work):
 
 ```bash

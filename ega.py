@@ -1,3 +1,4 @@
+import difflib
 import os
 import sys
 
@@ -13,13 +14,28 @@ from network.validate import is_valid_host, is_valid_url, parse_port
 VERSION = __version__
 
 USAGE = """Usage:
-  python ega.py ping <host> [count]
-  python ega.py ip [--public]
-  python ega.py dns <host>
-  python ega.py port <host> <port>
-  python ega.py scan <host> [1-1024 | 22,80,443]
-  python ega.py http <url>
-  python ega.py (--help | --version)"""
+  ega <command> [args]          (alias: ega-network-toolkit)
+  ega ui                        interactive menu with guided prompts
+  python ega.py <command> [args]
+
+Commands:
+  ping <host> [count]     Ping a host (default count 4, range 1-1000)
+  ip [--public]           Show local addresses (--public: add public IP)
+  dns <host>              Resolve a host to IPv4/IPv6 addresses
+  port <host> <port>      Check one TCP port, e.g. ega port example.com 443
+  scan <host> [spec]      Scan ports; spec is 1-1024 (default) or 22,80,443
+  http <url>              Check URL status, e.g. ega http https://example.com
+
+Examples:
+  ega ping 8.8.8.8
+  ega scan example.com 80,443
+  ega ui                  interactive menu with guided prompts
+
+Options:
+  -h, --help              Show this help
+  -V, --version           Show version
+
+Run `ega` with no arguments in a terminal to open the interactive menu."""
 
 
 def cmd_ping(args):
@@ -174,12 +190,34 @@ COMMANDS = {
 
 HELP_COMMANDS = ("-h", "--help", "help")
 VERSION_COMMANDS = ("-V", "--version", "version")
+UI_COMMANDS = ("ui", "menu", "interactive")
+
+
+def _is_interactive_terminal():
+    """True only when stdin+stdout are real terminals.
+
+    Scripts, pipes, and tests capture output, so they keep the classic
+    usage-and-exit-1 behaviour instead of hanging on menu prompts.
+    """
+    stdin_tty = getattr(sys.stdin, "isatty", None)
+    stdout_tty = getattr(sys.stdout, "isatty", None)
+    return bool(stdin_tty and stdin_tty() and stdout_tty and stdout_tty())
+
+
+def _run_ui():
+    # Imported lazily: the plain CLI needs no menu code, and network.ui
+    # receives the handlers instead of importing this module (no cycle).
+    from network.ui import run_menu
+
+    return run_menu(COMMANDS, version=VERSION)
 
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
 
     if not args:
+        if _is_interactive_terminal():
+            return _run_ui()
         print(USAGE)
         return 1
 
@@ -190,10 +228,17 @@ def main(argv=None):
     if command in VERSION_COMMANDS:
         print(f"ega-network-toolkit {VERSION}")
         return 0
+    if command in UI_COMMANDS:
+        return _run_ui()
 
     handler = COMMANDS.get(command)
     if handler is None:
         print(f"Unknown command: {command}")
+        suggestion = difflib.get_close_matches(
+            command, list(COMMANDS) + list(UI_COMMANDS), n=1
+        )
+        if suggestion:
+            print(f"Did you mean '{suggestion[0]}'?")
         print(USAGE)
         return 1
 
