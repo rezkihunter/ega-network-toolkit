@@ -8,7 +8,7 @@ Pure Python standard library, no dependencies. Requires Python 3.9+.
 
 ```bash
 # From GitHub (pinned to a release tag):
-pip install git+https://github.com/rezkihunter/ega-network-toolkit@v1.2.0
+pip install git+https://github.com/rezkihunter/ega-network-toolkit@v1.1.0
 
 # Or clone and run without installing:
 git clone https://github.com/rezkihunter/ega-network-toolkit.git
@@ -38,11 +38,6 @@ python3 ega.py --version  # show version
 | `port` | `python3 ega.py port example.com 443` | Check a single TCP port and measure latency |
 | `scan` | `python3 ega.py scan host 1-1024` | Scan ports (`1-1024` or `22,80,443`), default 1-1024 |
 | `http` | `python3 ega.py http https://example.com` | HTTP status, final URL, response time, server |
-| `traceroute` | `python3 ega.py traceroute example.com 30` | Route hops to a host via the system `traceroute`/`tracert` (default 30 hops, max 64) |
-| `whois` | `python3 ega.py whois example.com` | WHOIS record for a domain/IP, following the whois.iana.org referral chain |
-| `subnet` | `python3 ega.py subnet 192.168.1.10/24` | Network, netmask, broadcast, and usable-host range for a CIDR (or `ip netmask`) |
-| `banner` | `python3 ega.py banner example.com 22` | TCP service banner (HEAD probe on HTTP ports, EHLO on SMTP) |
-| `speedtest` | `python3 ega.py speedtest 10 5` | Ping + download/upload Mbps via speed.cloudflare.com (MB sizes, upload `0` skips) |
 
 Exit code `0` = success/online/open (or `--help`/`--version`), `1` = failure/offline/closed or invalid input.
 
@@ -58,7 +53,7 @@ python3 ega.py ui
 ```
 
 ```text
-EGA Network Toolkit 1.2.0
+EGA Network Toolkit 1.1.0
 Pilih tool (nomor atau nama):
 
  1  Ping     Cek host online/offline  contoh: 8.8.8.8
@@ -68,9 +63,7 @@ Pilih tool (nomor atau nama):
  0  Keluar
 ```
 
-- Pick by number (`1`–`11`) or by name (`ping`, `dns`, ...); `0`/`keluar` exits.
-  Type `help` at the menu for a short usage guide; an empty Enter just
-  redraws the menu, and a failed tool is flagged before the pause prompt.
+- Pick by number (`1`–`6`) or by name (`ping`, `dns`, ...); `0`/`keluar` exits.
 - Each tool asks for its input with an example and a default (ping count,
   common ports for scan, `https://` is added to bare URLs), and re-asks with
   a friendly hint when the answer is invalid. Type `batal` at any prompt to
@@ -93,8 +86,6 @@ Safety limits: scan is capped at 5000 ports and 2s per port, and ranges
 are validated (ports 1-65535, start <= end) before anything is scanned;
 `http` only allows `http`/`https` URLs with a valid host and port;
 hosts given as IPv6 literals must be bare (`::1`, not `[::1]`).
-`traceroute` is capped at 64 hops, `whois` reads at most 1 MB per server,
-`banner` at most 8 KB, and `speedtest` at 100 MB download / 25 MB upload.
 
 ## Tests
 

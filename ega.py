@@ -6,23 +6,10 @@ from network import __version__
 from network.address import local_addresses, public_ip
 from network.dns import resolve
 from network.http import check_url
-from network.banner import grab_banner
 from network.ping import MAX_COUNT as PING_MAX_COUNT
 from network.ping import ping
-from network.speedtest import (
-    DEFAULT_DOWNLOAD_MB,
-    DEFAULT_UPLOAD_MB,
-    MAX_DOWNLOAD_MB,
-    MAX_UPLOAD_MB,
-    MB,
-    speedtest,
-)
-from network.subnet import parse_subnet
 from network.tcp import check_port, parse_ports, scan_ports
-from network.traceroute import MAX_HOPS as TRACEROUTE_MAX_HOPS
-from network.traceroute import traceroute
 from network.validate import is_valid_host, is_valid_url, parse_port
-from network.whois import whois
 
 VERSION = __version__
 
@@ -38,17 +25,10 @@ Commands:
   port <host> <port>      Check one TCP port, e.g. ega port example.com 443
   scan <host> [spec]      Scan ports; spec is 1-1024 (default) or 22,80,443
   http <url>              Check URL status, e.g. ega http https://example.com
-  traceroute <host> [n]   Trace route to a host (default max 30 hops, 1-64)
-  whois <domain|ip>       WHOIS record via whois.iana.org referral chain
-  subnet <cidr> [mask]    Subnet info, e.g. ega subnet 192.168.1.10/24
-  banner <host> <port>    Read the banner of a TCP service
-  speedtest [down upload] Download/upload speed in MB (defaults 10/5, 0=skip up)
 
 Examples:
   ega ping 8.8.8.8
   ega scan example.com 80,443
-  ega traceroute example.com
-  ega subnet 192.168.1.0/24
   ega ui                  interactive menu with guided prompts
 
 Options:
@@ -198,147 +178,6 @@ def cmd_http(args):
     return 0 if 200 <= result["status"] < 400 else 1
 
 
-def cmd_traceroute(args):
-    if len(args) not in (1, 2):
-        print("Usage: python ega.py traceroute <host> [max_hops]")
-        return 1
-
-    max_hops = 30
-    if len(args) == 2:
-        try:
-            max_hops = int(args[1])
-        except ValueError:
-            print(f"Invalid max hops: {args[1]}")
-            return 1
-        if not 1 <= max_hops <= TRACEROUTE_MAX_HOPS:
-            print(f"Invalid max hops: {args[1]}")
-            return 1
-
-    return 0 if traceroute(args[0], max_hops) else 1
-
-
-def cmd_whois(args):
-    if len(args) != 1:
-        print("Usage: python ega.py whois <domain|ip>")
-        return 1
-
-    query = args[0]
-    if not is_valid_host(query):
-        print(f"Invalid host: {query}")
-        return 1
-
-    try:
-        text = whois(query)
-    except (OSError, ValueError) as error:
-        print(f"WHOIS ERROR: {error}")
-        return 1
-    if not text:
-        print("WHOIS ERROR: empty response")
-        return 1
-    print(text)
-    return 0
-
-
-def cmd_subnet(args):
-    if len(args) not in (1, 2):
-        print("Usage: python ega.py subnet <cidr> [netmask], e.g. subnet 192.168.1.10/24")
-        return 1
-
-    try:
-        info = parse_subnet(args[0], args[1] if len(args) == 2 else None)
-    except ValueError:
-        print(f"Invalid subnet: {' '.join(args)}")
-        return 1
-
-    print(f"{info['address']}/{info['prefixlen']}")
-    print(f"  Network:       {info['network']}")
-    print(f"  Netmask:       {info['netmask']}")
-    if info["broadcast"] is not None:
-        print(f"  Broadcast:     {info['broadcast']}")
-    print(f"  Total:         {info['total_addresses']}")
-    print(f"  Usable hosts:  {info['usable_hosts']}")
-    print(f"  First host:    {info['first_host']}")
-    print(f"  Last host:     {info['last_host']}")
-    print(f"  Private:       {'yes' if info['is_private'] else 'no'}")
-    return 0
-
-
-def cmd_banner(args):
-    if len(args) != 2:
-        print("Usage: python ega.py banner <host> <port>")
-        return 1
-
-    host, raw_port = args
-    if not is_valid_host(host):
-        print(f"Invalid host: {host}")
-        return 1
-
-    try:
-        port = parse_port(raw_port)
-    except ValueError:
-        print(f"Invalid port: {raw_port}")
-        return 1
-
-    result = grab_banner(host, port)
-    if result["error"]:
-        print(f"BANNER ERROR: {result['error']}")
-        return 1
-    if not result["banner"]:
-        print(f"{host}:{port} no banner")
-        return 1
-    print(f"{host}:{port}")
-    print(result["banner"])
-    return 0
-
-
-def _parse_mb(value, low, high, label):
-    try:
-        number = int(value)
-    except ValueError:
-        print(f"Invalid {label} size: {value}")
-        return None
-    if not low <= number <= high:
-        print(f"Invalid {label} size: {value}")
-        return None
-    return number
-
-
-def _print_speed(label, result):
-    if result["error"]:
-        print(f"{label}: ERROR ({result['error']})")
-    elif result["mbps"] is not None:
-        size_mb = result["bytes"] / MB
-        print(
-            f"{label}: {result['mbps']:.2f} Mbps "
-            f"({size_mb:.1f} MB in {result['elapsed']:.1f}s)"
-        )
-
-
-def cmd_speedtest(args):
-    if len(args) > 2:
-        print("Usage: python ega.py speedtest [download_mb] [upload_mb]")
-        return 1
-
-    download_mb = DEFAULT_DOWNLOAD_MB
-    upload_mb = DEFAULT_UPLOAD_MB
-    if len(args) >= 1:
-        download_mb = _parse_mb(args[0], 1, MAX_DOWNLOAD_MB, "download")
-        if download_mb is None:
-            return 1
-    if len(args) == 2:
-        upload_mb = _parse_mb(args[1], 0, MAX_UPLOAD_MB, "upload")
-        if upload_mb is None:
-            return 1
-
-    result = speedtest(download_mb * MB, upload_mb * MB)
-    if result["ping_ms"] is not None:
-        print(f"Ping: {result['ping_ms']:.0f} ms")
-    _print_speed("Download", result["download"])
-    if upload_mb:
-        _print_speed("Upload", result["upload"])
-    return 0 if result["download"]["mbps"] is not None else 1
-
-
 COMMANDS = {
     "ping": cmd_ping,
     "ip": cmd_ip,
@@ -346,11 +185,6 @@ COMMANDS = {
     "port": cmd_port,
     "scan": cmd_scan,
     "http": cmd_http,
-    "traceroute": cmd_traceroute,
-    "whois": cmd_whois,
-    "subnet": cmd_subnet,
-    "banner": cmd_banner,
-    "speedtest": cmd_speedtest,
 }
 
 

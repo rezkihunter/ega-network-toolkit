@@ -14,10 +14,7 @@ import os
 import sys
 
 from network.ping import MAX_COUNT as PING_MAX_COUNT
-from network.speedtest import MAX_DOWNLOAD_MB, MAX_UPLOAD_MB
-from network.subnet import parse_subnet
 from network.tcp import parse_ports
-from network.traceroute import DEFAULT_MAX_HOPS, MAX_HOPS
 from network.validate import is_valid_host, is_valid_url, parse_port
 
 # (key, judul menu, deskripsi singkat, contoh untuk prompt)
@@ -28,11 +25,6 @@ TOOLS = (
     ("port", "Port", "Cek satu port TCP terbuka?", "443"),
     ("scan", "Scan", "Pindai banyak port sekaligus", "1-1024"),
     ("http", "HTTP", "Cek status & kecepatan URL", "https://example.com"),
-    ("traceroute", "Traceroute", "Jalur ke host, hop demi hop", "8.8.8.8"),
-    ("whois", "WHOIS", "Info domain/IP dari server WHOIS", "example.com"),
-    ("subnet", "Subnet", "Hitung network/broadcast/host CIDR", "192.168.1.0/24"),
-    ("banner", "Banner", "Baca banner TCP service di port", "22"),
-    ("speedtest", "Speedtest", "Ukur kecepatan download/upload", "10"),
 )
 
 COMMON_PORTS = "21,22,23,25,53,80,110,143,443,445,993,995,3306,3389,5900,6379,8080,8443,27017"
@@ -40,8 +32,6 @@ DEFAULT_SCAN_SPEC = "1-1024"
 
 CANCEL_WORDS = {"batal", "back", "cancel", "kembali", "q", "quit", "exit"}
 EXIT_WORDS = {"0", "q", "quit", "exit", "keluar"}
-HELP_WORDS = {"help", "bantuan", "?"}
-MENU_RULE = "-" * 64
 YES_WORDS = {"y", "ya", "yes", "true", "1"}
 NO_WORDS = {"n", "tidak", "no", "false", "0"}
 
@@ -114,12 +104,12 @@ class Prompter:
                 return default
             self.warn("Tidak boleh kosong -- ketik nilai, atau 'batal' untuk kembali.")
 
-    def host(self, default="", example="example.com / 8.8.8.8 / ::1", label="Host"):
+    def host(self, default="", example="example.com / 8.8.8.8 / ::1"):
         while True:
-            value = self.text(label, example=example, default=default)
+            value = self.text("Host", example=example, default=default)
             if is_valid_host(value):
                 return value
-            self.warn(f"{label} tidak valid: {value!r}. Coba: example.com, 8.8.8.8, ::1")
+            self.warn(f"Host tidak valid: {value!r}. Coba: example.com, 8.8.8.8, ::1")
 
     def url(self, default="", example="https://example.com"):
         while True:
@@ -139,31 +129,16 @@ class Prompter:
             except ValueError:
                 self.warn(f"Port harus angka 1-65535, bukan {value!r}.")
 
-    def number(self, label, default, low, high):
+    def count(self, default=4):
         while True:
-            value = self.text(label, example=str(default), default=str(default))
+            value = self.text("Jumlah ping", example=str(default), default=str(default))
             try:
                 number = int(value)
             except ValueError:
                 number = None
-            if number is not None and low <= number <= high:
+            if number is not None and 1 <= number <= PING_MAX_COUNT:
                 return number
-            self.warn(f"{label} harus bilangan {low}-{high}.")
-
-    def count(self, default=4):
-        return self.number("Jumlah ping", default, 1, PING_MAX_COUNT)
-
-    def subnet(self, default=""):
-        while True:
-            value = self.text(
-                "Subnet CIDR", example="192.168.1.0/24", default=default
-            )
-            try:
-                parse_subnet(value)
-            except ValueError:
-                self.warn(f"Subnet tidak valid: {value!r}. Contoh: 192.168.1.0/24")
-                continue
-            return value
+            self.warn(f"Jumlah ping harus bilangan 1-{PING_MAX_COUNT}.")
 
     def yes_no(self, label, default=False):
         suffix = "[Y/n]" if default else "[y/N]"
@@ -181,9 +156,9 @@ class Prompter:
 
     def scan_spec(self):
         self.say("Port yang dipindai:")
-        self.say(f" 1  {'Default':<10} {DEFAULT_SCAN_SPEC}")
-        self.say(f" 2  {'Port umum':<10} {COMMON_PORTS}")
-        self.say(f" 3  {'Custom':<10} mis. 1-100 atau 22,80,443")
+        self.say(f" 1  Default  {DEFAULT_SCAN_SPEC}")
+        self.say(f" 2  Port umum  {COMMON_PORTS}")
+        self.say(" 3  Custom     mis. 1-100 atau 22,80,443")
         while True:
             choice = self.ask("Pilihan [1]: ").lower()
             if choice in CANCEL_WORDS:
@@ -215,12 +190,10 @@ class Prompter:
 
 
 def _resolve_choice(choice, handlers):
-    """Map menu input to a tool key, 'exit', 'help', or None when unknown."""
+    """Map menu input to a tool key, 'exit', or None when unknown."""
     key = choice.strip().lower()
     if key in EXIT_WORDS:
         return "exit"
-    if key in HELP_WORDS:
-        return "help"
     names = [tool[0] for tool in TOOLS if tool[0] in handlers]
     if key.isdigit() and 1 <= int(key) <= len(names):
         return names[int(key) - 1]
@@ -231,95 +204,43 @@ def _show_menu(prompter, version):
     prompter.say()
     title = "EGA Network Toolkit"
     prompter.say(prompter.style.header(f"{title} {version}".rstrip()))
-    prompter.say(prompter.style.dim(MENU_RULE))
     prompter.say("Pilih tool (nomor atau nama):")
     prompter.say()
     for index, (key, label, desc, example) in enumerate(TOOLS, start=1):
         hint = f"  contoh: {example}" if example else ""
-        number = prompter.style.header(f"{index:>2}")
-        prompter.say(f" {number}  {label:<12}{desc}{hint}")
+        prompter.say(f" {index}  {label:<8} {desc}{hint}")
     prompter.say()
-    exit_number = prompter.style.header(f"{0:>2}")
-    prompter.say(f" {exit_number}  {'Keluar':<12}".rstrip())
-    prompter.say(prompter.style.dim(MENU_RULE))
-    prompter.say(
-        prompter.style.dim(
-            "Enter = pakai nilai dalam [kurung] | 'batal' = kembali | 'help' = cara pakai"
-        )
-    )
-
-
-def _show_help(prompter, tool_count):
-    prompter.say()
-    prompter.say(prompter.style.header("Cara pakai"))
-    prompter.say(f"- Ketik nomor 1-{tool_count} atau nama tool (mis. ping, dns, subnet).")
-    prompter.say("- Tekan Enter pada prompt = pakai nilai default dalam [kurung].")
-    prompter.say("- Ketik 'batal' kapan saja untuk kembali ke menu.")
-    prompter.say("- Ketik 0 atau 'keluar' untuk keluar.")
-    prompter.say(
-        prompter.style.dim("Contoh: pilih ping, lalu Enter pada prompt jumlah = 4x ping.")
-    )
+    prompter.say(" 0  Keluar")
+    prompter.say(prompter.style.dim("Ketik 'batal' kapan saja untuk kembali ke menu."))
 
 
 def _run_flow(prompter, name, handlers, state):
-    """Ask for inputs for one tool, then call its normal CLI handler.
-
-    Returns the handler's exit code so the menu can report failures.
-    """
+    """Ask for inputs for one tool, then call its normal CLI handler."""
     if name == "ping":
         host = prompter.host(default=state["host"])
         state["host"] = host
-        return handlers["ping"]([host, str(prompter.count())])
+        handlers["ping"]([host, str(prompter.count())])
     elif name == "ip":
         args = ["--public"] if prompter.yes_no("Tampilkan juga IP publik? (butuh internet)") else []
-        return handlers["ip"](args)
+        handlers["ip"](args)
     elif name == "dns":
         host = prompter.host(default=state["host"])
         state["host"] = host
-        return handlers["dns"]([host])
+        handlers["dns"]([host])
     elif name == "port":
         host = prompter.host(default=state["host"])
         state["host"] = host
         port = prompter.port(default=state["port"])
         state["port"] = str(port)
-        return handlers["port"]([host, str(port)])
+        handlers["port"]([host, str(port)])
     elif name == "scan":
         host = prompter.host(default=state["host"])
         state["host"] = host
-        return handlers["scan"]([host, prompter.scan_spec()])
+        handlers["scan"]([host, prompter.scan_spec()])
     elif name == "http":
         url = prompter.url(default=state["url"])
         state["url"] = url
-        return handlers["http"]([url])
-    elif name == "traceroute":
-        host = prompter.host(default=state["host"])
-        state["host"] = host
-        hops = prompter.number("Maks hop", DEFAULT_MAX_HOPS, 1, MAX_HOPS)
-        return handlers["traceroute"]([host, str(hops)])
-    elif name == "whois":
-        host = prompter.host(
-            default=state["host"], label="Domain/IP", example="example.com / 8.8.8.8"
-        )
-        state["host"] = host
-        return handlers["whois"]([host])
-    elif name == "subnet":
-        return handlers["subnet"]([prompter.subnet()])
-    elif name == "banner":
-        host = prompter.host(default=state["host"])
-        state["host"] = host
-        port = prompter.port(default=state["port"])
-        state["port"] = str(port)
-        return handlers["banner"]([host, str(port)])
-    elif name == "speedtest":
-        prompter.say("Ukur kecepatan ke speed.cloudflare.com.")
-        prompter.say(
-            prompter.style.dim(
-                "Enter = default 10 MB download / 5 MB upload. Upload 0 = hanya download."
-            )
-        )
-        download_mb = prompter.number("Download (MB)", 10, 1, MAX_DOWNLOAD_MB)
-        upload_mb = prompter.number("Upload (MB, 0=lewati)", 5, 0, MAX_UPLOAD_MB)
-        return handlers["speedtest"]([str(download_mb), str(upload_mb)])
+        handlers["http"]([url])
     else:  # pragma: no cover - _resolve_choice only returns known keys
         raise KeyError(name)
 
@@ -338,34 +259,19 @@ def run_menu(handlers, version="", input_fn=input, print_fn=print, use_color=Non
             prompter.say("Sampai jumpa!")
             return 0
 
-        if not choice.strip():
-            continue
-
         name = _resolve_choice(choice, handlers)
         if name == "exit":
             prompter.say("Sampai jumpa!")
             return 0
-        if name == "help":
-            tool_count = sum(1 for tool in TOOLS if tool[0] in handlers)
-            _show_help(prompter, tool_count)
-            continue
         if name is None:
-            if choice.strip().lower() in CANCEL_WORDS:
-                prompter.say(
-                    prompter.style.dim(
-                        "Tidak ada yang dibatalkan -- pilih nomor/nama tool, "
-                        "atau 0 untuk keluar."
-                    )
-                )
-                continue
             prompter.warn(
                 f"Pilihan tidak dikenal: {choice!r}. "
-                "Ketik nomor tool, nama tool, atau 'help' untuk cara pakai."
+                "Ketik nomor 1-6, nama tool, atau 0 untuk keluar."
             )
             continue
 
         try:
-            result = _run_flow(prompter, name, handlers, state)
+            _run_flow(prompter, name, handlers, state)
         except _Cancelled:
             prompter.say(prompter.style.dim("Dibatalkan, kembali ke menu."))
             continue
@@ -374,10 +280,6 @@ def run_menu(handlers, version="", input_fn=input, print_fn=print, use_color=Non
             continue
         except Exception as error:  # a tool must never kill the whole menu
             prompter.warn(f"Terjadi kesalahan: {error}")
-        else:
-            prompter.say(prompter.style.dim(MENU_RULE))
-            if result:
-                prompter.warn(f"Perintah selesai dengan status gagal ({result}).")
 
         if not prompter.pause():
             prompter.say("Sampai jumpa!")
