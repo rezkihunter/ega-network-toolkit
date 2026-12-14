@@ -203,7 +203,7 @@ class CliUpgradeTest(unittest.TestCase):
     def test_version_exits_zero(self):
         code, output = quiet(main, ["--version"])
         self.assertEqual(code, 0)
-        self.assertIn("ega-network-toolkit 1.1.0", output)
+        self.assertIn("ega-network-toolkit 1.2.0", output)
 
     def test_ping_count_must_be_a_number(self):
         code, output = quiet(main, ["ping", "127.0.0.1", "abc"])
