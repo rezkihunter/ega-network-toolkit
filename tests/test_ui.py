@@ -161,7 +161,7 @@ class MenuTest(unittest.TestCase):
         handlers = {"ping": lambda args: 1}
         code = run_menu(
             handlers,
-            version="1.2.0",
+            version="1.3.0",
             input_fn=make_input(["ping", "8.8.8.8", "", "", "0"]),
             print_fn=lines.append,
             use_color=False,
@@ -220,7 +220,7 @@ class MainUiDispatchTest(unittest.TestCase):
         with mock.patch("network.ui.run_menu", return_value=0) as menu:
             self.assertEqual(main(["ui"]), 0)
         menu.assert_called_once()
-        self.assertEqual(menu.call_args.kwargs.get("version"), "1.2.0")
+        self.assertEqual(menu.call_args.kwargs.get("version"), "1.3.0")
 
     def test_no_args_stays_usage_when_not_a_terminal(self):
         import contextlib

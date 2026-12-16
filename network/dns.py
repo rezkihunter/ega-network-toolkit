@@ -1,3 +1,4 @@
+import ipaddress
 import socket
 
 
@@ -22,3 +23,14 @@ def resolve(host):
             seen.add(record)
             records.append(record)
     return records
+
+
+def reverse_resolve(address):
+    """Return the PTR hostname for an IPv4/IPv6 literal.
+
+    Raises ValueError for non-IP input so a hostname is never quietly
+    treated as an address, and OSError when no PTR record answers.
+    """
+    ipaddress.ip_address(address)
+    hostname, _aliases, _addresses = socket.gethostbyaddr(address)
+    return hostname

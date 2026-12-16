@@ -10,6 +10,7 @@ them to the same ``cmd_*`` handlers the CLI uses (injected by ``ega.py``),
 so results, exit semantics, and validation stay identical.
 """
 
+import ipaddress
 import os
 import sys
 
@@ -33,6 +34,8 @@ TOOLS = (
     ("subnet", "Subnet", "Hitung network/broadcast/host CIDR", "192.168.1.0/24"),
     ("banner", "Banner", "Baca banner TCP service di port", "22"),
     ("speedtest", "Speedtest", "Ukur kecepatan download/upload", "10"),
+    ("ssl", "SSL/TLS", "Cek sertifikat & masa berlaku", "example.com"),
+    ("rdns", "RDNS", "Reverse DNS: IP jadi hostname", "8.8.8.8"),
 )
 
 COMMON_PORTS = "21,22,23,25,53,80,110,143,443,445,993,995,3306,3389,5900,6379,8080,8443,27017"
@@ -120,6 +123,16 @@ class Prompter:
             if is_valid_host(value):
                 return value
             self.warn(f"{label} tidak valid: {value!r}. Coba: example.com, 8.8.8.8, ::1")
+
+    def ip(self, default="", example="8.8.8.8 / 2606:2800::1"):
+        while True:
+            value = self.text("IP", example=example, default=default)
+            try:
+                ipaddress.ip_address(value)
+            except ValueError:
+                self.warn(f"IP tidak valid: {value!r}. Coba: 8.8.8.8, ::1")
+                continue
+            return value
 
     def url(self, default="", example="https://example.com"):
         while True:
@@ -320,6 +333,14 @@ def _run_flow(prompter, name, handlers, state):
         download_mb = prompter.number("Download (MB)", 10, 1, MAX_DOWNLOAD_MB)
         upload_mb = prompter.number("Upload (MB, 0=lewati)", 5, 0, MAX_UPLOAD_MB)
         return handlers["speedtest"]([str(download_mb), str(upload_mb)])
+    elif name == "ssl":
+        host = prompter.host(default=state["host"])
+        state["host"] = host
+        port = prompter.port(default=state["port"] or "443")
+        state["port"] = str(port)
+        return handlers["ssl"]([host, str(port)])
+    elif name == "rdns":
+        return handlers["rdns"]([prompter.ip()])
     else:  # pragma: no cover - _resolve_choice only returns known keys
         raise KeyError(name)
 

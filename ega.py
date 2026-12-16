@@ -4,7 +4,7 @@ import sys
 
 from network import __version__
 from network.address import local_addresses, public_ip
-from network.dns import resolve
+from network.dns import resolve, reverse_resolve
 from network.http import check_url
 from network.banner import grab_banner
 from network.ping import MAX_COUNT as PING_MAX_COUNT
@@ -20,6 +20,8 @@ from network.speedtest import (
 from network.subnet import parse_subnet
 from network.tcp import check_port, parse_ports, scan_ports
 from network.traceroute import MAX_HOPS as TRACEROUTE_MAX_HOPS
+from network.tls import DEFAULT_PORT as TLS_DEFAULT_PORT
+from network.tls import check_certificate
 from network.traceroute import traceroute
 from network.validate import is_valid_host, is_valid_url, parse_port
 from network.whois import whois
@@ -43,6 +45,8 @@ Commands:
   subnet <cidr> [mask]    Subnet info, e.g. ega subnet 192.168.1.10/24
   banner <host> <port>    Read the banner of a TCP service
   speedtest [down upload] Download/upload speed in MB (defaults 10/5, 0=skip up)
+  ssl <host> [port]       TLS certificate subject, issuer, SAN, expiry (default 443)
+  rdns <ip>               Reverse DNS: IP address to PTR hostname
 
 Examples:
   ega ping 8.8.8.8
@@ -124,6 +128,25 @@ def cmd_dns(args):
     return 0
 
 
+def cmd_rdns(args):
+    if len(args) != 1:
+        print("Usage: python ega.py rdns <ip>")
+        return 1
+
+    address = args[0]
+    try:
+        hostname = reverse_resolve(address)
+    except ValueError:
+        print(f"Invalid IP address: {address}")
+        return 1
+    except OSError as error:
+        print(f"RDNS ERROR: {error}")
+        return 1
+
+    print(f"{address} -> {hostname}")
+    return 0
+
+
 def cmd_port(args):
     if len(args) != 2:
         print("Usage: python ega.py port <host> <port>")
@@ -196,6 +219,44 @@ def cmd_http(args):
     if result["content_type"]:
         print(f"Content-Type: {result['content_type']}")
     return 0 if 200 <= result["status"] < 400 else 1
+
+
+def cmd_ssl(args):
+    if len(args) not in (1, 2):
+        print("Usage: python ega.py ssl <host> [port]")
+        return 1
+
+    host = args[0]
+    if not is_valid_host(host):
+        print(f"Invalid host: {host}")
+        return 1
+
+    port = TLS_DEFAULT_PORT
+    if len(args) == 2:
+        try:
+            port = parse_port(args[1])
+        except ValueError:
+            print(f"Invalid port: {args[1]}")
+            return 1
+
+    result = check_certificate(host, port)
+    if result["error"]:
+        print(f"SSL ERROR: {result['error']}")
+        return 1
+
+    print(f"Host: {host}:{port}")
+    if result["subject"]:
+        print(f"Subject: {result['subject']}")
+    if result["issuer"]:
+        print(f"Issuer: {result['issuer']}")
+    print(f"SAN: {', '.join(result['san']) if result['san'] else '-'}")
+    print(f"Valid: {result['not_before']} -> {result['not_after']}")
+    if result["is_expired"]:
+        print("Expires: EXPIRED")
+        return 1
+    print(f"Expires in: {result['days_remaining']} days")
+    print(f"Time: {result['elapsed'] * 1000:.0f} ms")
+    return 0
 
 
 def cmd_traceroute(args):
@@ -351,6 +412,8 @@ COMMANDS = {
     "subnet": cmd_subnet,
     "banner": cmd_banner,
     "speedtest": cmd_speedtest,
+    "ssl": cmd_ssl,
+    "rdns": cmd_rdns,
 }
 
 

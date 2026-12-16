@@ -8,7 +8,7 @@ Pure Python standard library, no dependencies. Requires Python 3.9+.
 
 ```bash
 # From GitHub (pinned to a release tag):
-pip install git+https://github.com/rezkihunter/ega-network-toolkit@v1.2.0
+pip install git+https://github.com/rezkihunter/ega-network-toolkit@v1.3.0
 
 # Or clone and run without installing:
 git clone https://github.com/rezkihunter/ega-network-toolkit.git
@@ -43,6 +43,8 @@ python3 ega.py --version  # show version
 | `subnet` | `python3 ega.py subnet 192.168.1.10/24` | Network, netmask, broadcast, and usable-host range for a CIDR (or `ip netmask`) |
 | `banner` | `python3 ega.py banner example.com 22` | TCP service banner (HEAD probe on HTTP ports, EHLO on SMTP) |
 | `speedtest` | `python3 ega.py speedtest 10 5` | Ping + download/upload Mbps via speed.cloudflare.com (MB sizes, upload `0` skips) |
+| `ssl` | `python3 ega.py ssl example.com [443]` | TLS certificate subject, issuer, SAN, validity, and days until expiry (verified handshake; exit 1 if expired) |
+| `rdns` | `python3 ega.py rdns 8.8.8.8` | Reverse DNS: PTR hostname for an IPv4/IPv6 literal |
 
 Exit code `0` = success/online/open (or `--help`/`--version`), `1` = failure/offline/closed or invalid input.
 
@@ -58,17 +60,19 @@ python3 ega.py ui
 ```
 
 ```text
-EGA Network Toolkit 1.2.0
+EGA Network Toolkit 1.3.0
 Pilih tool (nomor atau nama):
 
  1  Ping     Cek host online/offline  contoh: 8.8.8.8
  2  Info IP  Alamat lokal perangkat ini
  3  DNS      Resolusi nama menjadi alamat IP  contoh: example.com
  ...
+ 12 SSL/TLS  Cek sertifikat & masa berlaku  contoh: example.com
+ 13 RDNS     Reverse DNS: IP jadi hostname  contoh: 8.8.8.8
  0  Keluar
 ```
 
-- Pick by number (`1`–`11`) or by name (`ping`, `dns`, ...); `0`/`keluar` exits.
+- Pick by number (`1`–`13`) or by name (`ping`, `dns`, ...); `0`/`keluar` exits.
   Type `help` at the menu for a short usage guide; an empty Enter just
   redraws the menu, and a failed tool is flagged before the pause prompt.
 - Each tool asks for its input with an example and a default (ping count,

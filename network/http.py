@@ -6,7 +6,7 @@ from urllib.request import Request, urlopen
 try:
     from network import __version__
 except ImportError:  # pragma: no cover - direct module execution
-    __version__ = "1.1.0"
+    __version__ = "1.3.0"
 
 TIMEOUT = 15
 USER_AGENT = f"ega-network-toolkit/{__version__}"
